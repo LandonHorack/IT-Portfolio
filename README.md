@@ -17,5 +17,5 @@ Associate in Computer & Information Technology, seeking an entry-level IT positi
 
 ## Contact
 
-- LinkedIn: _add link_
-- Email: _add email_
+- LinkedIn: _www.linkedin.com/in/landon-horack_
+- Email: _horack.landon06@gmail.com_
