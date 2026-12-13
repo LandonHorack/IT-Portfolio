@@ -2,7 +2,6 @@
 
 Built a Windows Server 2025 domain controller from scratch in VirtualBox, then created an organization structure, users, groups, delegated permissions, and Group Policy for a fictional company (`landumps.com`).
 
-> **Status:** Parts 1 to 9 are complete and documented below. Joining a Windows 11 client to the domain (Part 10) is in progress. See [Remaining work](#remaining-work).
 
 ## Summary
 
@@ -161,12 +160,7 @@ CLIENT01 is attached to the same `ADLAB` NAT Network as DC01. Windows 11 needs E
 | DC01 saw a `10.0.2.x` address with my home router as DNS | The adapter was still on plain NAT, not the NAT Network | Created the `ADLAB` NAT Network and attached the adapter to it |
 | VM was slow | 2 GB was tight for Server with a desktop | Temporarily raised RAM to 4 GB |
 
-## Remaining work
 
-- Finish joining CLIENT01 to the domain, move it into the right Computers OU, and sign in as a domain user
-- Verify the Finance GPO on CLIENT01 with `gpupdate /force` and `gpresult /r`
-- Narrow the delegation to password resets only, give it to the `IT Helpdesk` group on one OU, and test that it works there and fails elsewhere
-- Re-run `dcdiag` after the domain has settled and record the result
 
 ## What I would do next
 
