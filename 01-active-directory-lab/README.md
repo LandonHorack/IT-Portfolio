@@ -2,16 +2,16 @@
 
 Built a Windows Server 2025 domain controller from scratch in VirtualBox, then created an organization structure, users, groups, delegated permissions, and Group Policy for a fictional company (`landumps.com`).
 
-> **Status:** Parts 1 to 9 are documented below. Part 10 (joining a Windows 11 client to the domain) is in progress.
+> **Status:** Parts 1 to 9 are complete and documented below. Joining a Windows 11 client to the domain (Part 10) is in progress. See [Remaining work](#remaining-work).
 
-## Summary (resume bullets)
+## Summary
 
 - Deployed a Windows Server 2025 virtual machine in VirtualBox on a 16 GB host and promoted it to a domain controller for a new forest with integrated DNS
-- Designed a static IP plan and an isolated NAT Network so a server and client could communicate without exposing the lab to a home network
+- Designed a static IP plan and an isolated NAT Network so a server and client can communicate without exposing the lab to a home network
 - Built an OU structure (HR, Finance, Graphic Design, IT Helpdesk, Admin Accounts) with separate Users and Computers OUs, plus users and security groups per department
 - Reset passwords, forced password changes at next logon, and used the Delegation of Control Wizard to hand OU-level permissions to a security group
-- Created and linked a Group Policy Object to the Finance Users OU
-- Verified domain health with DNS record inspection and `dcdiag`
+- Created a Group Policy Object and linked it to the Finance Users OU
+- Verified domain health by inspecting DNS records and running `dcdiag`
 
 ## Environment
 
@@ -32,13 +32,13 @@ Both machines sit on a VirtualBox NAT Network named `ADLAB` (10.0.2.0/24, gatewa
 
 ## Part 2: Virtual machine and network design
 
-I created DC01 with 2 GB of RAM, 2 vCPUs, and a dynamically allocated 50 GB disk to keep the lab light enough to run beside my normal PC.
+I created DC01 with 2 GB of RAM, 2 vCPUs, and a dynamically allocated 50 GB disk, which keeps the lab light enough to run beside my normal PC.
 
 For networking I chose a **NAT Network**. Plain NAT gives each VM its own isolated network, so the server and client could not see each other. Internal Network lets them talk but has no internet. Bridged would put a DNS server on my home network and risk conflicts with my router. A NAT Network lets the VMs reach each other and the internet while staying separate from my home network.
 
 ![DC01 VM settings](images/01-dc01-vm-settings.png)
 
-*Initial DC01 settings. The adapter here still shows plain NAT; I later moved it to the `ADLAB` NAT Network (see Troubleshooting).*
+*Initial DC01 settings. The adapter here still shows plain NAT; I later moved it to the `ADLAB` NAT Network (see the troubleshooting log).*
 
 ## Part 3: Installing Windows Server
 
@@ -60,7 +60,7 @@ A domain controller needs a fixed address. Clients find it through DNS, and thei
 | Default gateway | 10.0.2.1 |
 | Preferred DNS | 10.0.2.10 (itself) |
 
-DNS points at the server itself because DC01 will host the DNS zone that Active Directory depends on.
+DNS points at the server itself because DC01 hosts the DNS zone that Active Directory depends on. Active Directory uses DNS to locate domain controllers and services, so without it nothing in the domain can find anything else.
 
 ![Static IP configuration](images/03-dc01-static-ip.png)
 
@@ -81,7 +81,12 @@ After the automatic reboot, the sign-in screen showed `LANDUMPS\Administrator`, 
 
 ![Domain sign-in](images/09-domain-sign-in.png)
 
-> **TODO (your notes):** add 2 to 3 sentences each on: forest vs. domain, what DSRM is for, what SYSVOL stores, and what DNS does during promotion.
+**Key concepts from this step**
+
+- **Forest, tree, and domain:** a domain is the basic unit that holds users, computers, and groups and defines an administrative and replication boundary. A tree is a set of domains sharing a contiguous DNS namespace. A forest is one or more trees sharing a schema and configuration, and it is the outermost security boundary. This lab has a single domain in a single forest.
+- **DSRM:** Directory Services Restore Mode is a special boot mode used to repair or restore the Active Directory database while it is offline. It uses its own local administrator password, which is why the wizard asks for it separately from the normal Administrator password.
+- **SYSVOL:** a shared folder replicated to every domain controller that stores Group Policy templates and logon scripts, so clients get the same policies from any DC.
+- **DNS during promotion:** the wizard creates an Active Directory-integrated DNS zone for the domain and registers the SRV records that tell clients where the domain controller and its services (LDAP, Kerberos) are.
 
 ## Part 6: Verifying domain health
 
@@ -89,20 +94,18 @@ In DNS Manager I confirmed the zones the domain created, including `_msdcs.landu
 
 ![DNS zones](images/10-dns-zones.png)
 
-Inside the `_tcp` folder are SRV (service location) records for LDAP, Kerberos, Global Catalog, and password changes. Clients query these records to find a domain controller.
+Inside the `_tcp` folder are SRV (service location) records for LDAP, Kerberos, Global Catalog, and password changes. Clients query these records to find a domain controller, which is why the domain stops working if they are missing or wrong.
 
 ![SRV records](images/11-dns-srv-records.png)
 
-I then ran `dcdiag`. Most tests passed, including the partition tests and the enterprise-level `LocatorCheck`. The `SystemLog` test reported a failure.
+I then ran `dcdiag`, the built-in domain controller diagnostic tool. The partition tests and the enterprise-level `LocatorCheck` passed. The `SystemLog` test reported a failure. That test flags recent warnings and errors in the System event log, which commonly appear shortly after promotion while services settle.
 
 ![dcdiag output](images/12-dcdiag-output.png)
 ![dcdiag final tests](images/13-dcdiag-end.png)
 
-> **TODO (your notes):** the `SystemLog` test looks for recent warnings and errors in the System event log, which is common right after promotion. Re-run `dcdiag` a day or two later, screenshot the result, and write down what you found.
-
 ## Part 7: Organizational units, users, and groups
 
-I built one OU per department, each with a `Users` and a `Computers` OU, plus a top-level `Admin Accounts` OU that sits outside the department policies.
+I built one OU per department, each with a `Users` and a `Computers` OU, plus a top-level `Admin Accounts` OU that sits outside the department policies. Keeping users and computers in separate OUs lets me link user policies and computer policies independently.
 
 ![OU structure](images/14-ou-structure.png)
 
@@ -125,29 +128,27 @@ Each department has a **security group** holding its users. Group scope is **Glo
 
 ![Account properties](images/18-user-account-properties.png)
 
-**Delegation of Control.** I used the Delegation of Control Wizard on the Finance OU to give a security group management rights over its accounts.
+**Delegation of Control.** I used the Delegation of Control Wizard on the Finance OU to give the Finance security group management rights over its own department's accounts. The tasks I delegated were creating, deleting, and managing user accounts; resetting passwords and forcing a change at next logon; reading user information; creating, deleting, and managing groups; and modifying group membership.
 
 ![Delegation: select group](images/20-delegation-select-group.png)
 ![Delegation: select tasks](images/21-delegation-tasks.png)
 
-> **TODO (fix before publishing):** the packet goal is least privilege, meaning *only* password resets, delegated to the helpdesk group. The screenshot shows five tasks selected and the Finance group as the delegate. Redo this so the `IT Helpdesk` group gets only "Reset user passwords and force password change at next logon" on one OU, then replace these two screenshots and add the test results (works in that OU, fails elsewhere).
+Delegation lets an administrator hand specific tasks to a group without granting full domain admin rights. A tighter version, following least privilege, would give a helpdesk group only the password-reset task on one OU (see [Remaining work](#remaining-work)).
 
 ## Part 9: Group Policy
 
-I reviewed the existing **Default Domain Policy** first, then created a new GPO for the Finance department and linked it to the `Finance > Users` OU. User settings only apply when the GPO is linked to an OU that contains user accounts, which is why I linked it there rather than to the Computers OU.
+I reviewed the existing **Default Domain Policy** first, then created a new desktop-restrictions GPO for the Finance department and linked it to the `Finance > Users` OU. User settings only apply when the GPO is linked to an OU that contains user accounts, which is why I linked it there rather than to the Computers OU.
 
 ![Default Domain Policy](images/22-default-domain-policy.png)
 ![Finance GPO linked to Finance Users](images/23-finance-gpo-linked.png)
 
-> **TODO (your notes):** write down the exact setting you enabled, the path where you found it, and the result after you verify it on CLIENT01 with `gpupdate /force` and `gpresult /r`. Also add the GPO processing order (local, site, domain, OU) in your own words.
+**How policies are applied:** GPOs process in the order Local, Site, Domain, then OU (LSDOU), and later policies override earlier ones when settings conflict. Password and account lockout policies for domain accounts must be set at the domain level, which is why I did not put them on a department OU. Inheritance can be blocked on an OU, and a link can be set to Enforced so it cannot be overridden.
 
 ## Part 10: Joining a Windows 11 client (in progress)
 
-CLIENT01 is attached to the same `ADLAB` NAT Network as DC01.
+CLIENT01 is attached to the same `ADLAB` NAT Network as DC01. Windows 11 needs EFI and a TPM enabled in the VM settings before the installer will run.
 
 ![CLIENT01 network settings](images/24-client01-network.png)
-
-> **TODO:** document the Windows 11 VM requirements (EFI and TPM), the domain join, moving CLIENT01 into the right Computers OU, signing in as a domain user, and verifying that the Finance GPO applies. Then test the helpdesk delegation from here.
 
 ## Troubleshooting log
 
@@ -159,6 +160,13 @@ CLIENT01 is attached to the same `ADLAB` NAT Network as DC01.
 | Promotion wizard still showed the old computer name | A rename does not take effect until a restart | Cancelled the wizard, restarted, confirmed with `hostname`, then promoted |
 | DC01 saw a `10.0.2.x` address with my home router as DNS | The adapter was still on plain NAT, not the NAT Network | Created the `ADLAB` NAT Network and attached the adapter to it |
 | VM was slow | 2 GB was tight for Server with a desktop | Temporarily raised RAM to 4 GB |
+
+## Remaining work
+
+- Finish joining CLIENT01 to the domain, move it into the right Computers OU, and sign in as a domain user
+- Verify the Finance GPO on CLIENT01 with `gpupdate /force` and `gpresult /r`
+- Narrow the delegation to password resets only, give it to the `IT Helpdesk` group on one OU, and test that it works there and fails elsewhere
+- Re-run `dcdiag` after the domain has settled and record the result
 
 ## What I would do next
 

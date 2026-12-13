@@ -7,7 +7,7 @@ Associate in Computer & Information Technology, seeking an entry-level IT positi
 
 | # | Project | Skills | Status |
 |---|---|---|---|
-| 1 | [Active Directory Domain Services Lab](01-active-directory-lab/) | Windows Server 2025, AD DS, DNS, OUs, Group Policy, delegation | In progress (Part 10 left) |
+| 1 | [Active Directory Domain Services Lab](01-active-directory-lab/) | Windows Server 2025, AD DS, DNS, OUs, Group Policy, delegation | In progress (client join left) |
 | 2 | Azure AD / Entra ID Lab | Cloud identity, MFA, group membership | Planned |
 | 3 | Hyper-V Virtualization Lab | Virtual machines and virtual drives | Planned |
 | 4 | Mobile Device Management and iOS Lab | M365 Endpoint Administration, MDM | Planned |
@@ -17,5 +17,5 @@ Associate in Computer & Information Technology, seeking an entry-level IT positi
 
 ## Contact
 
-- LinkedIn: _www.linkedin.com/in/landon-horack_
-- Email: _horack.landon06@gmail.com_
+- LinkedIn: _add link_
+- Email: _add email_
